@@ -14,10 +14,10 @@ self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE_NAME).then(c=>c.put(e.request,copy));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match("./index.html"))))});`;
 let browser, server, origin;
-let release = '5.6.9';
+let release = '5.6.10';
 let legacy = false;
 let failAsset = false;
-let latest = '5.6.9';
+let latest = '5.6.10';
 
 before(async () => {
   browser = await chromium.launch({
@@ -47,7 +47,7 @@ before(async () => {
     if (failAsset && file === 'icon-512.png') {res.statusCode = 503; return res.end('unavailable');}
     if (file === 'service-worker.js') {
       res.setHeader('Content-Type', 'application/javascript');
-      return res.end(legacy ? legacyWorker : worker.replaceAll('5.6.9', release));
+      return res.end(legacy ? legacyWorker : worker.replaceAll('5.6.10', release));
     }
     if (file === 'sw.js') {
       res.setHeader('Content-Type', 'application/javascript');
@@ -59,7 +59,7 @@ before(async () => {
     }
     if (file === 'index.html') {
       res.setHeader('Content-Type', 'text/html');
-      return res.end(html.replaceAll('5.6.9', release));
+      return res.end(html.replaceAll('5.6.10', release));
     }
     if (!['manifest.webmanifest', 'favicon.ico', 'favicon-32.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'].includes(file)) {
       res.statusCode = 404; return res.end();
@@ -157,18 +157,18 @@ test('real v5.6.8 migration preserves sibling registrations/caches and user data
     await register(page, '/other-app/sw.js');
     const ledger = await seedUserData(page);
     const siblingScopes = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).filter(r => !r.scope.endsWith('/daily-pay-app/')).map(r => r.scope).sort());
-    legacy = false; release = latest = '5.6.9';
+    legacy = false; release = latest = '5.6.10';
     await page.goto(origin + '/daily-pay-app/');
     await waitForRelease(page, release);
-    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.9');
+    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.10');
     await assertUserData(page, ledger);
     const preserved = await page.evaluate(async () => ({keys: await caches.keys(), scopes: (await navigator.serviceWorker.getRegistrations()).filter(r => !r.scope.endsWith('/daily-pay-app/')).map(r => r.scope).sort()}));
     assert.ok(preserved.keys.includes('spawn-note-v1.7.11'));
     assert.ok(preserved.keys.includes('other-app-v3'));
     assert.deepEqual(preserved.scopes, siblingScopes);
     await context.setOffline(true);
-    await page.goto(origin + '/daily-pay-app/?v=5.6.9&t=98765');
-    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.9');
+    await page.goto(origin + '/daily-pay-app/?v=5.6.10&t=98765');
+    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.10');
     await assertUserData(page, ledger);
     const sibling = await context.newPage();
     for (const name of ['spwn-note', 'other-app']) {
@@ -177,7 +177,7 @@ test('real v5.6.8 migration preserves sibling registrations/caches and user data
     }
     assert.deepEqual(errors, []);
     assert.ok(!(await page.locator('body').innerText()).includes('앱 실행 오류:'));
-  } finally {legacy = false; release = latest = '5.6.9'; await context.close();}
+  } finally {legacy = false; release = latest = '5.6.10'; await context.close();}
 });
 
 test('update button installs the next release before reload; offline and failed updates preserve working cache', {timeout: 60000}, async () => {
@@ -188,7 +188,7 @@ test('update button installs the next release before reload; offline and failed 
     await register(page, '/spwn-note/sw.js');
     const ledger = await seedUserData(page);
     // Announce a future release while serving the installed release.
-    latest = '5.6.10'; release = '5.6.9';
+    latest = '5.6.11'; release = '5.6.10';
     await page.goto(origin + '/daily-pay-app/');
     await waitForRelease(page, release);
     await page.locator('#updateBanner.show').waitFor();
@@ -199,32 +199,32 @@ test('update button installs the next release before reload; offline and failed 
     assert.deepEqual(await page.evaluate(() => caches.keys()), beforeKeys);
     await assertUserData(page, ledger);
     await context.setOffline(false);
-    release = '5.6.10'; failAsset = true;
+    release = '5.6.11'; failAsset = true;
     await page.locator('#updateNow').click();
     await page.waitForFunction(() => !document.querySelector('#updateNow').disabled);
-    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.9');
-    assert.ok((await page.evaluate(() => caches.keys())).includes(beforeKeys.find(k => k.endsWith(':v5.6.9'))));
+    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.10');
+    assert.ok((await page.evaluate(() => caches.keys())).includes(beforeKeys.find(k => k.endsWith(':v5.6.10'))));
     await assertUserData(page, ledger);
     await context.setOffline(true);
     await page.reload();
-    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.9');
+    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.10');
     await assertUserData(page, ledger);
     await context.setOffline(false);
     await page.locator('#updateBanner.show').waitFor();
     failAsset = false;
     await page.locator('#updateNow').click();
-    await page.waitForURL(/v=5.6.10/);
+    await page.waitForURL(/v=5.6.11/);
     await waitForRelease(page, release);
-    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.10');
+    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.11');
     const keys = await page.evaluate(() => caches.keys());
-    assert.ok(!keys.some(k => k.endsWith(':v5.6.9')));
+    assert.ok(!keys.some(k => k.endsWith(':v5.6.10')));
     assert.ok(keys.includes('spawn-note-v1.7.11'));
     await assertUserData(page, ledger);
     await context.setOffline(true);
     await page.reload();
-    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.10');
+    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.11');
     await assertUserData(page, ledger);
-  } finally {failAsset = false; release = latest = '5.6.9'; await context.close();}
+  } finally {failAsset = false; release = latest = '5.6.10'; await context.close();}
 });
 
 test('legacy sw.js registration uses the same isolated offline cache', {timeout: 30000}, async () => {
@@ -236,7 +236,82 @@ test('legacy sw.js registration uses the same isolated offline cache', {timeout:
     await register(page, '/daily-pay-app/sw.js');
     assert.ok((await page.evaluate(() => caches.keys())).includes('spawn-note-v1.7.11'));
     await context.setOffline(true);
-    await page.goto(origin + '/daily-pay-app/?v=5.6.9');
-    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.9');
+    await page.goto(origin + '/daily-pay-app/?v=5.6.10');
+    assert.equal(await page.locator('.brand em').textContent(), 'v5.6.10');
   } finally {await context.close();}
 });
+
+test('monthly settlement PNG shows each day’s labor and expenses, including expense-only days', {timeout: 30000}, async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.__reportCanvasText = [];
+      const fillText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (value, x, y, ...args) {
+        window.__reportCanvasText.push({text: String(value), x, y});
+        return fillText.call(this, value, x, y, ...args);
+      };
+    });
+    await page.goto(origin + '/setup');
+    await page.evaluate(() => {
+      localStorage.setItem('work-ledger-pro-v1', JSON.stringify({
+        version: 5,
+        companies: [{id: 'default', name: '테스트 업체', rate: 200000, tax: 3.3, fixed: 0}],
+        entries: {
+          '2026-12-01': {
+            companyId: 'default', units: 1.5, rate: 200000,
+            expenses: [{id: 'fuel', type: 'fuel', amount: 50000, memo: '교통비'}]
+          },
+          '2026-12-02': {
+            companyId: 'default', units: 0, rate: 200000,
+            expenses: [{id: 'meal', type: 'meal', amount: 7000, memo: '식비'}]
+          },
+          '2026-12-03': {
+            companyId: 'default', units: 1, rate: 200000,
+            expenses: [
+              {id: 'fuel-2', type: 'fuel', amount: 20000, memo: '교통비'},
+              {id: 'meal-2', type: 'meal', amount: 12000, memo: '식비'}
+            ]
+          }
+        }
+      }));
+    });
+    await page.goto(origin + '/daily-pay-app/');
+    await page.locator('#monthJump').fill('2026-12');
+    await page.locator('#monthJump').dispatchEvent('change');
+    await page.locator('.nav[data-page="records"]').click();
+    await page.locator('#savePng').click();
+    await page.locator('#pngPreviewLayer').waitFor();
+    const cells = await page.evaluate(() => {
+      const calls = window.__reportCanvasText;
+      const start = calls.findIndex(call => call.text === '출근 달력');
+      const end = calls.findIndex((call, index) => index > start && call.text === '경비 내역');
+      if (start < 0) return null;
+      const calendar = calls.slice(start, end < 0 ? undefined : end);
+      const first = calendar.find(call => call.text === '1');
+      const second = calendar.find(call => call.text === '2');
+      const third = calendar.find(call => call.text === '3');
+      if (!first || !second || !third) return null;
+      const width = second.x - first.x;
+      const inCell = (call, day) =>
+        call.x >= day.x - 17 && call.x < day.x - 17 + width &&
+        call.y >= day.y - 27 && call.y < day.y - 27 + 116;
+      return {
+        day1: calendar.filter(call => inCell(call, first)),
+        day2: calendar.filter(call => inCell(call, second)),
+        day3: calendar.filter(call => inCell(call, third))
+      };
+    });
+    assert.ok(cells, 'calendar and both date cells should be drawn');
+    const labor = cells.day1.find(call => call.text.includes('300,000원'));
+    const expense = cells.day1.find(call => call.text === '유류비 50,000원');
+    assert.ok(labor, 'December 1 should show 1.5 × 200,000원');
+    assert.ok(expense, 'December 1 should show its 50,000원 expense');
+    assert.ok(labor.y < expense.y, 'labor and expense should occupy separate lines');
+    assert.ok(cells.day2.some(call => call.text === '식비 7,000원'), 'expense-only day should show its expense');
+    assert.ok(!cells.day2.some(call => /^(노무비|일당|0원)/.test(call.text)), 'expense-only day should not show labor');
+    assert.ok(cells.day3.some(call => call.text === '경비 2건 32,000원'), 'multiple expenses should be totaled on their date');
+  } finally {await context.close();}
+});
+

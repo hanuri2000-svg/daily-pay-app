@@ -1,6 +1,6 @@
 const APP_SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = "rabic-gongsu-pro:" + encodeURIComponent(APP_SCOPE.href) + ":v";
-const CACHE_NAME = CACHE_PREFIX + "5.6.9";
+const CACHE_NAME = CACHE_PREFIX + "5.6.10";
 // Only cache families shipped by this application are eligible for migration.
 const LEGACY_CACHE = /^(?:rabic-gongsu-pro|labor-settlement-pro)-v\d+(?:[.-]\d+)*$/;
 const APP_FILES = [
