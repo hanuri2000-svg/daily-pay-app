@@ -8,7 +8,7 @@ const source = readFileSync(join(root, 'service-worker.js'), 'utf8');
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const scope = 'https://example.test/daily-pay-app/';
 const prefix = 'rabic-gongsu-pro:' + encodeURIComponent(scope) + ':v';
-const current = prefix + '5.6.10';
+const current = prefix + '5.6.11';
 
 function cacheStorage() {
   const data = new Map();
@@ -115,7 +115,7 @@ test('offline release URLs and navigation use only the active app cache', async 
   await seed(caches, current, './index.html', 'correct app');
   await seed(caches, current, './', 'correct root');
   const app = worker(caches);
-  for (const [path, expected] of [['index.html?v=5.6.10&t=123', 'correct app'], ['?v=5.6.10&t=123', 'correct root'], ['unknown-route', 'correct app']]) {
+  for (const [path, expected] of [['index.html?v=5.6.11&t=123', 'correct app'], ['?v=5.6.11&t=123', 'correct root'], ['unknown-route', 'correct app']]) {
     const result = await app.dispatch('fetch', {url: new URL(path, scope).href, method: 'GET', mode: 'navigate'});
     assert.equal(await result.text(), expected);
   }
@@ -139,7 +139,7 @@ test('online responses refresh the active cache, but error responses do not over
   await seed(caches, current, './index.html', 'offline shell');
   let status = 200;
   const app = worker(caches, source, async () => new Response('network', {status}));
-  await app.dispatch('fetch', new Request(scope + 'index.html?v=5.6.10'));
+  await app.dispatch('fetch', new Request(scope + 'index.html?v=5.6.11'));
   const cache = await caches.open(current);
   assert.equal(await (await cache.match(scope + 'index.html')).text(), 'network');
   status = 503;
@@ -182,7 +182,7 @@ function updater({online = true, fail = false, initialState = 'activated', suppo
     indexedDB: new Proxy({}, {get() {throw new Error('must preserve receipt database');}}),
     caches: new Proxy({}, {get() {throw new Error('page must not clear cache storage');}}),
     location: {href: scope + 'index.html?v=old', replace: value => {replaced = value;}},
-    fetch: async () => ({ok: true, json: async () => ({version: '5.6.11'})})
+    fetch: async () => ({ok: true, json: async () => ({version: '5.6.12'})})
   };
   vm.createContext(context);
   vm.runInContext(html.slice(html.indexOf('var APP_VERSION='), html.indexOf('\nfunction boot(){')), context);
@@ -197,7 +197,7 @@ test('update button updates only the exact app scope and preserves all user stor
   assert.equal(app.calls[0].options.scope, scope);
   assert.equal(app.calls[0].options.updateViaCache, 'none');
   assert.equal(app.calls[1], 'update');
-  assert.match(app.replaced, /^\.\/\?v=5.6.11&t=\d+$/);
+  assert.match(app.replaced, /^\.\/\?v=5.6.12&t=\d+$/);
   assert.deepEqual([...app.records], app.before);
 });
 
@@ -227,9 +227,9 @@ for (const options of [{online: false}, {fail: true}, {initialState: 'redundant'
 }
 
 test('release metadata and JavaScript syntax remain consistent', () => {
-  assert.equal(JSON.parse(readFileSync(join(root, 'version.json'))).version, '5.6.10');
-  assert.match(html, /var APP_VERSION="5.6.10"/);
-  assert.match(source, /CACHE_PREFIX \+ "5.6.10"/);
+  assert.equal(JSON.parse(readFileSync(join(root, 'version.json'))).version, '5.6.11');
+  assert.match(html, /var APP_VERSION="5.6.11"/);
+  assert.match(source, /CACHE_PREFIX \+ "5.6.11"/);
   for (const match of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
 });
 

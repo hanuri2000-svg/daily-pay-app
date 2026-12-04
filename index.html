@@ -1353,7 +1353,7 @@ header{
 <body>
 <div class="app">
 <header>
-  <div class="brand-wrap"><img class="brand-logo" src="icon-192.png" alt=""><div class="brand"><h1>라비<span class="sig-c">c</span>공수 Pro <em>v5.6.10</em></h1><p>내 공수와 정산을 한 번에</p></div></div>
+  <div class="brand-wrap"><img class="brand-logo" src="icon-192.png" alt=""><div class="brand"><h1>라비<span class="sig-c">c</span>공수 Pro <em>v5.6.11</em></h1><p>내 공수와 정산을 한 번에</p></div></div>
   <button id="backupTop" class="icon-btn" title="백업">⇩</button>
 </header>
 
@@ -1553,7 +1553,7 @@ header{
       <div class="box"><span>연간 실수령</span><strong id="yearNet">0원</strong></div>
     </div>
   </div>
-  <p class="version">라비c공수 Pro v5.6.10</p>
+  <p class="version">라비c공수 Pro v5.6.11</p>
 </section>
 </main>
 </div>
@@ -1662,7 +1662,7 @@ header{
 </template>
 
 <script>
-console.log("라비c공수 Pro v5.6.10 로드 완료");
+console.log("라비c공수 Pro v5.6.11 로드 완료");
 
 (function(){
 "use strict";
@@ -2563,10 +2563,9 @@ async function saveSettlementPng(autoShare){
     if(items.length===1)return expenseLabels[items[0].type]||"경비";
     return items.length>1?"경비 "+items.length+"건":"경비";
   }
-  function shortMemo(s,max){
-    s=String(s||"-");
-    if(s.length>max)return s.slice(0,max)+"…";
-    return s;
+  function calendarExpenseMemo(entry){
+    return (entry.expenses||[]).filter(function(item){return Number(item.amount)>0&&String(item.memo||"").trim()})
+      .map(function(item){return String(item.memo).trim().replace(/\s+/g," ")}).join(" · ");
   }
   function headerText(ctx,text,x,y,maxWidth,font,color){
     ctx.font=font;ctx.fillStyle=color;
@@ -2595,6 +2594,15 @@ async function saveSettlementPng(autoShare){
     }
     if(line)out.push(line);
     return out;
+  }
+  function expenseMemoLines(ctx,memo,maxWidth){
+    var parts=String(memo||"-").split(/\r\n|\n|\r/),lines=[],i,part;
+    ctx.font="12px sans-serif";
+    for(i=0;i<parts.length;i++){
+      part=wrapChars(ctx,parts[i],maxWidth);
+      lines=lines.concat(part);
+    }
+    return lines;
   }
   function drawFitWrappedText(ctx,text,x,y,maxWidth,maxLines,startSize,minSize,lineGap,color,weight){
     text=String(text||"").trim();
@@ -2680,17 +2688,23 @@ async function saveSettlementPng(autoShare){
   }
 
   var expenseCategoryKeys=Object.keys(expenseTotals).filter(function(k){return expenseTotals[k]>0});
-  var detailRows=Math.min(expenseDetails.length,12);
+  var c=document.createElement("canvas"),ctx=c.getContext("2d"),detailHeight=0;
+  expenseDetails.forEach(function(detail){
+    detail.memoLines=expenseMemoLines(ctx,detail.memo,418);
+    detail.rowHeight=Math.max(34,12+detail.memoLines.length*15);
+    detailHeight+=detail.rowHeight;
+  });
   var expenseSectionHeight=0;
   if(expenseCategoryKeys.length||expenseDetails.length){
-    expenseSectionHeight=128+expenseCategoryKeys.length*42+(detailRows?52+detailRows*34:0)+(expenseDetails.length>12?30:0);
+    expenseSectionHeight=84+(expenseCategoryKeys.length?92:0)+(expenseDetails.length?60+detailHeight:0)+26;
   }
 
   var weeks=Math.ceil((r.first+r.last)/7);
-  var heroH=190, summaryH=248, calHeadH=42, cellH=116, paymentH=0, footerH=82;
+  var hasExpenseMemo=expenseDetails.some(function(detail){return detail.memo.trim()});
+  var heroH=190, summaryH=248, calHeadH=42, cellH=hasExpenseMemo?136:116, paymentH=0, footerH=82;
   var calendarH=86+calHeadH+weeks*cellH;
   var contentH=heroH+summaryH+calendarH+expenseSectionHeight+footerH;
-  var S=2,W=1080,H=Math.max(1520,contentH+118),c=document.createElement("canvas"),ctx=c.getContext("2d");
+  var W=1080,H=Math.max(1520,contentH+118),S=Math.min(2,16384/H,Math.sqrt(16000000/(W*H)));
   c.width=W*S;c.height=H*S;ctx.scale(S,S);
 
   var bgGrad=ctx.createLinearGradient(0,0,0,H);
@@ -2778,7 +2792,13 @@ async function saveSettlementPng(autoShare){
           calendarMoneyLine(ctx,"노무비",units*(Number(e.rate)||0),x+14,y+87,cellW-28,"#26384c");
         }
         if(e.businessTrip){ctx.fillStyle="#ed9f38";ctx.beginPath();ctx.arc(x+cellW-22,y+22,5,0,Math.PI*2);ctx.fill()}
-        if(dayExpense>0)calendarMoneyLine(ctx,calendarExpenseTitle(e),dayExpense,x+14,units>0?y+105:y+65,cellW-28,"#239973");
+        if(dayExpense>0){
+          calendarMoneyLine(ctx,calendarExpenseTitle(e),dayExpense,x+14,units>0?y+105:y+65,cellW-28,"#239973");
+          var dayMemo=calendarExpenseMemo(e);
+          if(dayMemo){
+            headerText(ctx,dayMemo,x+14,units>0?y+124:y+84,cellW-28,"11px sans-serif","#5b766b");
+          }
+        }
       }
     }
   }
@@ -2813,22 +2833,20 @@ async function saveSettlementPng(autoShare){
       ctx.fillText("메모",gx+300,cy+23);
       ctx.textAlign="right";ctx.fillText("금액",gx+gw-56,cy+23);ctx.textAlign="left";
       cy+=44;
-      for(i=0;i<detailRows;i++){
+      for(i=0;i<expenseDetails.length;i++){
         var detail=expenseDetails[i];
-        fillRound(ctx,gx+20,cy,gw-40,30,12,i%2===0?"#ffffff":"#f8fbfe");
-        ctx.fillStyle="#5f7084";ctx.font="12px sans-serif";ctx.fillText(detail.date.slice(5).replace("-","."),gx+36,cy+19);
+        fillRound(ctx,gx+20,cy,gw-40,detail.rowHeight-4,12,i%2===0?"#ffffff":"#f8fbfe");
+        ctx.fillStyle="#5f7084";ctx.font="12px sans-serif";ctx.fillText(detail.date.replace(/-/g,"."),gx+36,cy+19);
         ctx.fillStyle="#15263a";ctx.font="bold 12px sans-serif";headerText(ctx,detail.type,gx+150,cy+19,120,"bold 12px sans-serif","#15263a");
-        ctx.fillStyle="#6f8092";ctx.font="12px sans-serif";headerText(ctx,shortMemo(detail.memo,34),gx+300,cy+19,418,"12px sans-serif","#6f8092");
+        ctx.fillStyle="#6f8092";ctx.font="12px sans-serif";
+        detail.memoLines.forEach(function(line,lineIndex){ctx.fillText(line,gx+300,cy+19+lineIndex*15)});
         ctx.textAlign="right";ctx.fillStyle="#15263a";ctx.font="bold 12px sans-serif";ctx.fillText(won(detail.amount),gx+gw-56,cy+19);ctx.textAlign="left";
-        cy+=34;
-      }
-      if(expenseDetails.length>12){
-        ctx.fillStyle="#7b8a9b";ctx.font="12px sans-serif";ctx.fillText("외 "+(expenseDetails.length-12)+"건은 앱에서 확인",gx+20,cy+12);
+        cy+=detail.rowHeight;
       }
     }
   }
 
-  ctx.fillStyle="#8b97a6";ctx.font="12px sans-serif";ctx.fillText("라비c공수 Pro v5.6.10",gx,H-50);
+  ctx.fillStyle="#8b97a6";ctx.font="12px sans-serif";ctx.fillText("라비c공수 Pro v5.6.11",gx,H-50);
   ctx.textAlign="right";ctx.fillStyle="#90a0b0";ctx.font="12px sans-serif";ctx.fillText("거래처 제출용 월간 정산서",gx+gw,H-50);ctx.textAlign="left";
 
   var fileName="월간정산서_"+r.period.replace(/ /g,"_")+"_"+r.company+".png";
@@ -3138,7 +3156,7 @@ function bind(){
   }
 }
 
-var APP_VERSION="5.6.10";
+var APP_VERSION="5.6.11";
 function waitForAppWorker(worker){
   return new Promise(function(resolve,reject){
     if(!worker){reject(new Error("worker unavailable"));return}
